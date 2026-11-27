@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+.venv/
+dnn_model/yolov4.weights
+tracked.mp4
+outputs/
+.DS_Store
+.env

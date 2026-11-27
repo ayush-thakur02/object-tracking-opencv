@@ -1,44 +1,71 @@
-# author : ayush-thakur02
-# bio.link/ayush_thakur02
-# It's an open source project so make sure you give it a like and share it with other. 
-# Eductaional Purpose Only
+"""OpenCV DNN wrapper for YOLOv4 object detection."""
+
+from pathlib import Path
 
 import cv2
 import numpy as np
 
 
 class ObjectDetection:
-    def __init__(self, weights_path="dnn_model/yolov4.weights", cfg_path="dnn_model/yolov4.cfg"):
-        print("Loading Object Detection")
-        print("Running opencv dnn with YOLOv4")
-        self.nmsThreshold = 0.4
-        self.confThreshold = 0.5
+    """Run YOLOv4 through OpenCV's DNN module.
+
+    Args:
+        weights_path: Path to ``yolov4.weights``.
+        cfg_path: Path to ``yolov4.cfg``.
+        classes_path: Path to the class-name file.
+        use_cuda: Prefer the CUDA backend when OpenCV can see a CUDA device.
+    """
+
+    def __init__(
+        self,
+        weights_path="dnn_model/yolov4.weights",
+        cfg_path="dnn_model/yolov4.cfg",
+        classes_path="dnn_model/classes.txt",
+        use_cuda=True,
+    ):
+        weights = Path(weights_path)
+        if not weights.is_file():
+            raise FileNotFoundError(
+                f"Missing YOLOv4 weights at {weights}. See README.md for the download command."
+            )
+
+        self.nms_threshold = 0.4
+        self.conf_threshold = 0.5
         self.image_size = 608
+        self.classes = self._load_class_names(classes_path)
+        self.colors = np.random.default_rng(7).uniform(
+            0, 255, size=(len(self.classes), 3)
+        )
 
-        # Load Network
-        net = cv2.dnn.readNet(weights_path, cfg_path)
+        net = cv2.dnn.readNet(str(weights), str(cfg_path))
+        self.device = "cpu"
+        if use_cuda:
+            try:
+                if cv2.cuda.getCudaEnabledDeviceCount() > 0:
+                    net.setPreferableBackend(cv2.dnn.DNN_BACKEND_CUDA)
+                    net.setPreferableTarget(cv2.dnn.DNN_TARGET_CUDA)
+                    self.device = "cuda"
+            except (AttributeError, cv2.error):
+                net.setPreferableBackend(cv2.dnn.DNN_BACKEND_OPENCV)
+                net.setPreferableTarget(cv2.dnn.DNN_TARGET_CPU)
 
-        # Enable GPU CUDA
-        net.setPreferableBackend(cv2.dnn.DNN_BACKEND_CUDA)
-        net.setPreferableTarget(cv2.dnn.DNN_TARGET_CUDA)
         self.model = cv2.dnn_DetectionModel(net)
+        self.model.setInputParams(
+            size=(self.image_size, self.image_size), scale=1.0 / 255.0
+        )
 
-        self.classes = []
-        self.load_class_names()
-        self.colors = np.random.uniform(0, 255, size=(80, 3))
-
-        self.model.setInputParams(size=(self.image_size, self.image_size), scale=1/255)
-
-    def load_class_names(self, classes_path="dnn_model/classes.txt"):
-
-        with open(classes_path, "r") as file_object:
-            for class_name in file_object.readlines():
-                class_name = class_name.strip()
-                self.classes.append(class_name)
-
-        self.colors = np.random.uniform(0, 255, size=(80, 3))
-        return self.classes
+    @staticmethod
+    def _load_class_names(classes_path):
+        path = Path(classes_path)
+        if not path.is_file():
+            raise FileNotFoundError(f"Missing class names at {path}")
+        with path.open("r", encoding="utf-8") as file_object:
+            return [line.strip() for line in file_object if line.strip()]
 
     def detect(self, frame):
-        return self.model.detect(frame, nmsThreshold=self.nmsThreshold, confThreshold=self.confThreshold)
-
+        """Return class ids, confidences, and boxes for one BGR frame."""
+        return self.model.detect(
+            frame,
+            nmsThreshold=self.nms_threshold,
+            confThreshold=self.conf_threshold,
+        )
