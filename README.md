@@ -1,5 +1,8 @@
 # Object tracking with YOLOv4 and OpenCV
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-c8ff4d?style=flat-square)](LICENSE)
+[![Portfolio](https://img.shields.io/badge/portfolio-ayush--thakur02.github.io-67e8f9?style=flat-square)](https://ayush-thakur02.github.io)
+
 A compact object-detection and centroid-tracking demo. YOLOv4 runs through OpenCV's DNN
 module, and a small greedy tracker maintains IDs across frames of the included
 `los_angeles.mp4` clip.
